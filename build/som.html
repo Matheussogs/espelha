@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>tom</title>
+  </head>
+  <body>
+    <script>
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const ganho = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 440;
+      ganho.gain.value = 0.28;
+      osc.connect(ganho).connect(ctx.destination);
+      osc.start();
+      console.log('[som] tom 440Hz tocando, estado:', ctx.state);
+      setInterval(() => {
+        if (ctx.state === 'suspended') ctx.resume();
+      }, 1000);
+    </script>
+  </body>
+</html>

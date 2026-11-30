@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https: wss: ws:"
+    />
+    <title>Espelha</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="topo">
+      <div class="marca">Espelha</div>
+      <nav class="abas">
+        <button class="aba ativa" data-aba="transmitir">Transmitir</button>
+        <button class="aba" data-aba="assistir">Assistir</button>
+      </nav>
+      <div class="estado" id="estado">pronto</div>
+    </header>
+
+    <main>
+      <!-- TRANSMITIR -->
+      <section class="tela ativa" id="tela-transmitir">
+        <div class="grade">
+          <div class="cartao">
+            <h2>1 · Tela</h2>
+            <video class="preview-host oculto" id="preview-host" muted autoplay playsinline></video>
+            <div class="telas" id="lista-telas"></div>
+
+            <div class="linha">
+              <label>
+                Qualidade
+                <select id="qualidade">
+                  <option value="original" selected>Original · resolução da tela</option>
+                  <option value="2560x1440">2K · 2560×1440</option>
+                  <option value="3440x1440">Ultrawide · 3440×1440</option>
+                  <option value="1920x1080">Full HD · 1920×1080</option>
+                  <option value="1280x720">HD · 1280×720</option>
+                </select>
+              </label>
+              <label>
+                Taxa de bits
+                <select id="bitrate">
+                  <option value="12">12 Mbps</option>
+                  <option value="20">20 Mbps</option>
+                  <option value="30" selected>30 Mbps</option>
+                  <option value="45">45 Mbps</option>
+                  <option value="60">60 Mbps</option>
+                  <option value="80">80 Mbps (rede local boa)</option>
+                </select>
+              </label>
+            </div>
+
+            <button class="principal" id="btn-transmitir">Começar a transmitir</button>
+            <button class="secundario oculto" id="btn-parar">Parar transmissão</button>
+          </div>
+
+          <div class="cartao">
+            <h2>2 · Sala fixa</h2>
+            <input class="apelido" id="apelido" maxlength="24" spellcheck="false" placeholder="apelido da sala" />
+            <p class="previa" id="codigo-sala">espelha://entrar/</p>
+            <button class="principal" id="btn-link" disabled>Copiar link de convite</button>
+            <button class="secundario" id="btn-copiar" disabled>Copiar só o apelido</button>
+            <p class="dica" id="dica-host">
+              Você já está nesta sala ao abrir o app. O amigo entra pelo link e espera você
+              clicar em "Começar a transmitir".
+            </p>
+            <div class="stats" id="stats-host"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ASSISTIR -->
+      <section class="tela" id="tela-assistir">
+        <div class="barra-assistir">
+          <input
+            id="codigo-entrada"
+            placeholder="apelido ou link de convite"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="principal" id="btn-conectar">Conectar</button>
+          <button class="secundario oculto" id="btn-desconectar">Desconectar</button>
+          <span class="espaco"></span>
+          <div class="selo oculto" id="selo-vivo"><i></i> AO VIVO</div>
+        </div>
+
+        <div class="palco" id="palco">
+          <video id="video" playsinline autoplay></video>
+          <div class="zoom-badge oculto" id="zoom-badge">1.0×</div>
+          <div class="vazio" id="vazio">
+            <strong>Nada sendo exibido</strong>
+            <span>Esta janela entra sozinha na sala. Se ninguém estiver transmitindo, você pode compartilhar daqui.</span>
+            <button class="principal" id="btn-compartilhar-2">Compartilhar minha tela</button>
+          </div>
+
+          <div class="controles oculto" id="controles">
+            <button id="btn-som" title="Ativar som">🔇</button>
+            <button id="btn-zoom" title="Restaurar zoom">🔍</button>
+            <button id="btn-cheia" title="Tela cheia">⛶</button>
+            <button id="btn-topo" title="Sempre no topo">📌</button>
+            <button id="btn-sair" title="Sair">✕</button>
+          </div>
+        </div>
+
+        <div class="statbar oculto" id="statbar">
+          <span id="stat-fps">— fps</span>
+          <span id="stat-taxa">— Mbps</span>
+          <span id="stat-res">—</span>
+          <span id="stat-perda">— perda</span>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast oculto" id="toast"></div>
+
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

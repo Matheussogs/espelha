@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>cena</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script>
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      function ajustar() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      ajustar();
+      window.addEventListener('resize', ajustar);
+
+      const bolas = Array.from({ length: 260 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 1400,
+        vy: (Math.random() - 0.5) * 1400,
+        r: 8 + Math.random() * 40,
+        cor: `hsl(${Math.random() * 360}, 90%, 60%)`,
+      }));
+
+      let anterior = performance.now();
+      let quadros = 0;
+      function laco(agora) {
+        const dt = Math.min((agora - anterior) / 1000, 0.05);
+        anterior = agora;
+        quadros += 1;
+
+        ctx.fillStyle = '#05070b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (const b of bolas) {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x < -60 || b.x > canvas.width + 60) b.vx *= -1;
+          if (b.y < -60 || b.y > canvas.height + 60) b.vy *= -1;
+          ctx.beginPath();
+          ctx.fillStyle = b.cor;
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 64px Segoe UI';
+        ctx.fillText('ESPELHA · teste de movimento 2K60', 80, 130);
+        ctx.font = '600 34px Consolas';
+        ctx.fillText(`quadro ${quadros}`, 80, 200);
+
+        requestAnimationFrame(laco);
+      }
+      requestAnimationFrame(laco);
+    </script>
+  </body>
+</html>
