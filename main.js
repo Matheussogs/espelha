@@ -248,15 +248,24 @@ if (!instanciaUnica) {
         fs.writeFileSync(zip, Buffer.from(await resposta.arrayBuffer()));
 
         const destino = path.dirname(app.getPath('exe'));
-        const exe = path.join(destino, 'Espelha.exe');
         const script = path.join(app.getPath('temp'), 'espelha-update.ps1');
-        const conteudo = [
+        const linhas = [
           "$ErrorActionPreference='Stop'",
-          'Start-Sleep -Seconds 3',
-          `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${destino}' -Force`,
-          `Start-Process '${exe}'`,
-        ].join('\r\n');
-        fs.writeFileSync(script, conteudo, 'utf8');
+          `$alvo = '${destino}'`,
+          `$zip = '${zip}'`,
+          '$tmp = Join-Path $env:TEMP "espelha-extraido"',
+          'Start-Sleep -Seconds 2',
+          'for ($i = 0; $i -lt 60; $i++) { if (-not (Get-Process -Name Espelha -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }',
+          'if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }',
+          'New-Item -ItemType Directory -Path $tmp | Out-Null',
+          'Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force',
+          '$sub = Get-ChildItem $tmp -Directory | Select-Object -First 1',
+          'if ($sub -and (Test-Path (Join-Path $sub.FullName "Espelha.exe"))) { $origem = $sub.FullName } else { $origem = $tmp }',
+          'Copy-Item -Path (Join-Path $origem "*") -Destination $alvo -Recurse -Force',
+          'Remove-Item $tmp -Recurse -Force',
+          'Start-Process (Join-Path $alvo "Espelha.exe")',
+        ];
+        fs.writeFileSync(script, linhas.join(String.fromCharCode(13, 10)), 'utf8');
 
         const processo = spawn(
           'powershell.exe',
