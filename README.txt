@@ -46,4 +46,12 @@ Problemas comuns
 - Sem imagem: verifique o aviso de HDR acima
 - Travando: reduza bitrate/fps — upload insuficiente é a causa comum
 
+Atualização automática
+---------------------
+O app verifica o GitHub ao abrir (e a cada 6 horas). Se houver versão nova,
+aparece o botão "Atualizar para vX" no topo: ele baixa o zip, fecha o app,
+substitui os arquivos e abre de novo sozinho.
+
+Repositório e releases: https://github.com/Matheussogs/espelha
+
 Uso pessoal.

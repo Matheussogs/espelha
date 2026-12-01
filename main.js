@@ -214,10 +214,13 @@ if (!instanciaUnica) {
 
     ipcMain.handle('verificar-atualizacao', async () => {
       try {
-        const resposta = await fetch(`https://api.github.com/repos/${REPO_GITHUB}/releases/latest`, {
-          headers: { 'User-Agent': 'Espelha', Accept: 'application/vnd.github+json' },
-        });
-        if (!resposta.ok) return { ok: false, erro: `HTTP ${resposta.status}` };
+        const url = `https://api.github.com/repos/${REPO_GITHUB}/releases/latest`;
+                const resposta = await fetch(url, {
+                  headers: { 'User-Agent': 'Espelha', Accept: 'application/vnd.github+json' },
+                });
+                if (!resposta.ok) {
+                  return { ok: false, erro: `HTTP ${resposta.status}`, url, corpo: (await resposta.text()).slice(0, 200) };
+                }
         const dados = await resposta.json();
         const versao = String(dados.tag_name || '').replace(/^v/i, '');
         const atual = app.getVersion();
