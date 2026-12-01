@@ -13,7 +13,7 @@ const RAIZ = path.join(__dirname, '..');
     dir: RAIZ,
     out: path.join(RAIZ, 'dist'),
     name: 'Espelha',
-    appVersion: '3.2.2',
+    appVersion: '3.2.3',
     platform: 'win32',
     arch: 'x64',
     icon: path.join(RAIZ, 'build', 'icone.ico'),
