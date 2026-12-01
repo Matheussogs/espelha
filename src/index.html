@@ -17,6 +17,7 @@
         <button class="aba" data-aba="assistir">Assistir</button>
       </nav>
       <div class="estado" id="estado">pronto</div>
+      <button class="secundario oculto" id="btn-update">Atualizar</button>
     </header>
 
     <main>
@@ -26,6 +27,9 @@
           <div class="cartao">
             <h2>1 · Tela</h2>
             <video class="preview-host oculto" id="preview-host" muted autoplay playsinline></video>
+            <div class="rotulo oculto" id="rotulo-remoto">Tela do amigo</div>
+            <video class="preview-host oculto" id="preview-remoto" muted autoplay playsinline></video>
+            <button class="secundario oculto" id="btn-audio-host">🎙 Meu áudio: ligado</button>
             <div class="telas" id="lista-telas"></div>
 
             <div class="linha">
@@ -50,6 +54,16 @@
                   <option value="80">80 Mbps (rede local boa)</option>
                 </select>
               </label>
+              <label>
+                Taxa de quadros
+                <select id="fps">
+                  <option value="30">30 fps</option>
+                  <option value="60" selected>60 fps</option>
+                  <option value="90">90 fps</option>
+                  <option value="120">120 fps</option>
+                  <option value="144">144 fps</option>
+                </select>
+              </label>
             </div>
 
             <button class="principal" id="btn-transmitir">Começar a transmitir</button>
@@ -57,14 +71,10 @@
           </div>
 
           <div class="cartao">
-            <h2>2 · Sala fixa</h2>
-            <input class="apelido" id="apelido" maxlength="24" spellcheck="false" placeholder="apelido da sala" />
-            <p class="previa" id="codigo-sala">espelha://entrar/</p>
-            <button class="principal" id="btn-link" disabled>Copiar link de convite</button>
-            <button class="secundario" id="btn-copiar" disabled>Copiar só o apelido</button>
-            <p class="dica" id="dica-host">
-              Você já está nesta sala ao abrir o app. O amigo entra pelo link e espera você
-              clicar em "Começar a transmitir".
+            <h2>2 · Sala</h2>
+            <p class="dica">
+              Sala única: quem abrir o app entra sozinho, sem código. Você só precisa clicar em
+              "Começar a transmitir" — o amigo vê na hora.
             </p>
             <div class="stats" id="stats-host"></div>
           </div>
@@ -74,20 +84,14 @@
       <!-- ASSISTIR -->
       <section class="tela" id="tela-assistir">
         <div class="barra-assistir">
-          <input
-            id="codigo-entrada"
-            placeholder="apelido ou link de convite"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <button class="principal" id="btn-conectar">Conectar</button>
-          <button class="secundario oculto" id="btn-desconectar">Desconectar</button>
+          <div class="sala-nome">Sala única</div>
           <span class="espaco"></span>
           <div class="selo oculto" id="selo-vivo"><i></i> AO VIVO</div>
         </div>
 
         <div class="palco" id="palco">
           <video id="video" playsinline autoplay></video>
+          <video id="video-local" class="pip oculto" muted autoplay playsinline></video>
           <div class="zoom-badge oculto" id="zoom-badge">1.0×</div>
           <div class="vazio" id="vazio">
             <strong>Nada sendo exibido</strong>
@@ -97,6 +101,7 @@
 
           <div class="controles oculto" id="controles">
             <button id="btn-som" title="Ativar som">🔇</button>
+            <button id="btn-audio-envio" title="Enviar meu áudio">🎙</button>
             <button id="btn-zoom" title="Restaurar zoom">🔍</button>
             <button id="btn-cheia" title="Tela cheia">⛶</button>
             <button id="btn-topo" title="Sempre no topo">📌</button>

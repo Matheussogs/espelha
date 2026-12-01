@@ -1,9 +1,12 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, desktopCapturer, session, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, session, clipboard, screen, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
+const { spawn } = require('node:child_process');
+
+const REPO_GITHUB = 'Matheussogs/espelha';
 
 const ESQUEMA = 'espelha';
 
@@ -13,6 +16,16 @@ let convitePendente = null;
 
 function arquivoConfig() {
   return path.join(app.getPath('userData'), 'config.json');
+}
+
+/* Escolhe a tela primária (a lista de fontes não tem ordem garantida). */
+function telaPrimaria(fontes) {
+  try {
+    const id = String(screen.getPrimaryDisplay().id);
+    return fontes.find((f) => String(f.display_id) === id) || null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function lerJson(caminho, padrao) {
@@ -52,6 +65,16 @@ function salvarConfig(dados) {
     console.error('[config]', erro);
     return false;
   }
+}
+
+function compararVersoes(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d;
+  }
+  return 0;
 }
 
 function apelidoPadrao() {
@@ -163,7 +186,7 @@ if (!instanciaUnica) {
             types: ['screen'],
             thumbnailSize: { width: 240, height: 135 },
           });
-          const alvo = fontes.find((f) => f.id === fonteEscolhida) || fontes[0];
+          const alvo = fontes.find((f) => f.id === fonteEscolhida) || telaPrimaria(fontes) || fontes[0];
           if (!alvo) return callback(null);
           callback({ video: alvo, audio: 'loopback' });
         } catch (erro) {
@@ -180,11 +203,83 @@ if (!instanciaUnica) {
         thumbnailSize: { width: 240, height: 135 },
       });
       return fontes.map((f) => ({
-        id: f.id,
-        nome: f.name,
-        miniatura: f.thumbnail.toDataURL(),
-        largura: f.display_id ? null : null,
-      }));
+              id: f.id,
+              nome: f.name,
+              miniatura: f.thumbnail.toDataURL(),
+              primaria: String(f.display_id) === String(screen.getPrimaryDisplay().id),
+            }));
+    });
+
+    ipcMain.handle('app-versao', () => app.getVersion());
+
+    ipcMain.handle('verificar-atualizacao', async () => {
+      try {
+        const resposta = await fetch(`https://api.github.com/repos/${REPO_GITHUB}/releases/latest`, {
+          headers: { 'User-Agent': 'Espelha', Accept: 'application/vnd.github+json' },
+        });
+        if (!resposta.ok) return { ok: false, erro: `HTTP ${resposta.status}` };
+        const dados = await resposta.json();
+        const versao = String(dados.tag_name || '').replace(/^v/i, '');
+        const atual = app.getVersion();
+        const asset = (dados.assets || []).find((a) => a.name.endsWith('.zip'));
+        return {
+          ok: true,
+          atual,
+          versao,
+          nova: versao !== atual && compararVersoes(versao, atual) > 0,
+          zip: asset ? asset.browser_download_url : null,
+          notas: dados.body || '',
+          pagina: dados.html_url,
+        };
+      } catch (erro) {
+        return { ok: false, erro: String((erro && erro.message) || erro) };
+      }
+    });
+
+    ipcMain.handle('instalar-atualizacao', async (_evento, url) => {
+      try {
+        if (!url) return { ok: false, erro: 'sem URL' };
+        const zip = path.join(app.getPath('temp'), 'espelha-update.zip');
+        const resposta = await fetch(url);
+        if (!resposta.ok) return { ok: false, erro: `download HTTP ${resposta.status}` };
+        fs.writeFileSync(zip, Buffer.from(await resposta.arrayBuffer()));
+
+        const destino = path.dirname(app.getPath('exe'));
+        const exe = path.join(destino, 'Espelha.exe');
+        const script = path.join(app.getPath('temp'), 'espelha-update.ps1');
+        const conteudo = [
+          "$ErrorActionPreference='Stop'",
+          'Start-Sleep -Seconds 3',
+          `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${destino}' -Force`,
+          `Start-Process '${exe}'`,
+        ].join('\r\n');
+        fs.writeFileSync(script, conteudo, 'utf8');
+
+        const processo = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script],
+          { detached: true, stdio: 'ignore' }
+        );
+        processo.unref();
+
+        setTimeout(() => app.quit(), 400);
+        return { ok: true };
+      } catch (erro) {
+        return { ok: false, erro: String((erro && erro.message) || erro) };
+      }
+    });
+
+    ipcMain.handle('abrir-externo', (_evento, url) => {
+      if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
+      return true;
+    });
+
+    ipcMain.handle('displays-info', async () => {
+      const fontes = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: 0, height: 0 },
+      });
+      return { telas: fontes.length, monitores: screen.getAllDisplays().length };
     });
 
     ipcMain.handle('escolher-tela', (_evento, id) => {
@@ -209,6 +304,7 @@ if (!instanciaUnica) {
         nome: typeof salvo.nome === 'string' ? salvo.nome : salvo.apelido || apelidoPadrao(),
         qualidade: salvo.qualidade || 'original',
         bitrate: salvo.bitrate || '30',
+        fps: salvo.fps || '60',
         ultimaSala: typeof salvo.ultimaSala === 'string' ? salvo.ultimaSala : '',
       };
     });
@@ -228,6 +324,7 @@ if (!instanciaUnica) {
       if (dados && typeof dados.nome === 'string') novo.nome = dados.nome.trim().slice(0, 24);
       if (dados && typeof dados.qualidade === 'string') novo.qualidade = dados.qualidade;
       if (dados && typeof dados.bitrate === 'string') novo.bitrate = dados.bitrate;
+      if (dados && typeof dados.fps === 'string') novo.fps = dados.fps;
       if (dados && typeof dados.ultimaSala === 'string') {
         novo.ultimaSala = dados.ultimaSala.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24);
       }

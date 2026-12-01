@@ -1,54 +1,49 @@
-ESPELHA 1.4.0 — compartilhar tela P2P bidirecional (Windows)
-============================================================
+ESPELHA 3.1 — sala única + os dois transmitindo juntos (Windows)
+================================================================
 
-Como funciona (sem código, sem clique do outro lado)
-----------------------------------------------------
-O app já vem com a SALA FIXA padrão "CoachRafao".
-
-1. Os dois abrem Espelha.exe — cada um entra sozinho na mesma sala.
-2. Cada um clica em "Começar a transmitir" quando quiser.
-3. Os dois podem compartilhar AO MESMO TEMPO: cada um vê a tela do outro
-   em destaque e a sua própria numa miniatura no canto.
-
-Não há código para digitar e ninguém precisa "ceder a sala".
-
-Controles
+Como usar
 ---------
-Quem assiste / recebe:
-- scroll do mouse = zoom (até 8x, no ponto do cursor)
-- arrastar = mover quando ampliado
-- alto-falante = som | quadrado = tela cheia | pin = sempre no topo
+1. Abrir Espelha.exe nos dois PCs (mesmo arquivo).
+2. Cada um entra sozinho na sala única, sem código.
+3. Cada um clica em "Começar a transmitir" — os DOIS podem transmitir juntos:
+   cada um vê a tela do outro em destaque e a sua numa miniatura no canto.
 
-Quem transmite:
-- mãozinha 🎙 = liga/desliga o áudio do seu PC que está sendo enviado
-- "Parar transmissão" só interrompe o SEU envio; você continua vendo o outro
+Áudio
+-----
+- Quem começa por último entra com o áudio DESLIGADO, para não dar eco
+  (o loopback captura o som que sai dos alto-falantes).
+- Botão 🎙 liga/desliga o áudio enviado, a qualquer momento.
+- Se os dois ligarem o áudio e houver eco, desligue o 🎙 de um dos lados.
 
-Qualidade (vale para o seu envio, muda NA HORA, sem desconectar)
-----------------------------------------------------------------
-- Original (resolução nativa do monitor) — recomendado para ultrawide
-- 2K 2560x1440 · Ultrawide 3440x1440 · Full HD · HD
+ATENÇÃO: HDR / 10 bits
+----------------------
+Se a tela do jogo não aparecer na lista de telas, o Windows está com HDR
+ligado. O Chromium (base do app) só consegue capturar telas em 8 bits —
+com HDR ativo a captura principal falha e o app avisa na tela.
+Solução: Configurações do Windows > Sistema > Vídeo > desligar HDR.
+
+Qualidade (muda ao vivo, sem desconectar)
+-----------------------------------------
+- Resolução: Original (nativa) / 2K / Ultrawide / Full HD / HD
 - Taxa de bits: 12 a 80 Mbps
-- Com os DOIS transmitindo, o consumo de banda dobra: se travar, reduza
-  a taxa de bits nas duas pontas
+- Taxa de quadros: 30 / 60 / 90 / 120 / 144 fps
+- Com os DOIS transmitindo, o consumo de banda dobra
+
+Controles de quem assiste
+-------------------------
+- scroll = zoom (até 8x no ponto do cursor) · arrastar = mover
+- alto-falante = som · quadrado = tela cheia · pin = sempre no topo
 
 Requisitos
 ----------
-- Windows 10/11 64 bits, internet nos dois PCs.
-- 2K60 pede ~25-35 Mbps de UPLOAD por lado. Medido em teste real: dois fluxos
-  2560x1440 a 55 fps simultâneos, sem perda de pacotes.
-- .exe sem assinatura digital: na primeira execução use
-  "Mais informações > Executar assim mesmo".
-
-Sala diferente
---------------
-Edite o campo "Sala fixa" — os dois lados precisam usar o mesmo apelido.
-O padrão vem do build (padrao.json).
+- Windows 10/11 64 bits, internet nos dois PCs
+- 2K60 pede ~25-35 Mbps de upload por lado
+- .exe sem assinatura: use "Mais informações > Executar assim mesmo"
 
 Problemas comuns
 ----------------
-- "Aguardando o host abrir o app": a outra ponta ainda não abriu o Espelha.
-- Eco no áudio: desligue o 🎙 de um dos lados (o loopback captura o som que
-  sai dos alto-falantes).
-- Travando: reduza qualidade/bitrate; upload insuficiente é a causa comum.
+- "Aguardando o host compartilhar": o outro lado não clicou em transmitir
+- Sem imagem: verifique o aviso de HDR acima
+- Travando: reduza bitrate/fps — upload insuficiente é a causa comum
 
 Uso pessoal.

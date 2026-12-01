@@ -218,7 +218,7 @@ main {
 
 .linha {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-bottom: 14px;
 }
@@ -333,24 +333,39 @@ input:focus {
   flex-wrap: nowrap;
 }
 
-.barra-assistir input {
-  width: 210px;
-  letter-spacing: 3px;
-  font-weight: 600;
-  text-align: center;
-  background: #1a212b;
-  border-color: #2c3542;
+.sala-nome {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: var(--fraco);
+  font-weight: 700;
 }
 
-.barra-assistir input::placeholder {
-  color: #6d7c92;
-  letter-spacing: 0.5px;
-  font-weight: 400;
+.rotulo {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--fraco);
+  margin: -4px 0 6px;
 }
 
-.barra-assistir .principal,
-.barra-assistir .secundario {
-  width: auto;
+.pip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 22%;
+  min-width: 140px;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #000;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+#btn-audio-host {
+  margin-bottom: 12px;
+  border-color: var(--borda);
 }
 
 .espaco {
@@ -527,6 +542,19 @@ input:focus {
   color: var(--fraco);
   font-variant-numeric: tabular-nums;
   padding: 2px 4px 0;
+}
+
+#btn-update {
+  width: auto;
+  margin-left: 14px;
+  border-color: var(--acento);
+  color: var(--acento-2);
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+#btn-update:hover {
+  background: rgba(79, 140, 255, 0.12);
 }
 
 /* ---------- toast ---------- */

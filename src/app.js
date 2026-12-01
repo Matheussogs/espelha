@@ -7,31 +7,32 @@
    ========================================================================== */
 
 const PREFIXO_SALA = 'espelha-';
+const SALA_UNICA = 'coachrafao';
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const $ = (id) => document.getElementById(id);
 
 const el = {
   estado: $('estado'),
+  btnUpdate: $('btn-update'),
   abas: document.querySelectorAll('.aba'),
   telas: { transmitir: $('tela-transmitir'), assistir: $('tela-assistir') },
 
   listaTelas: $('lista-telas'),
   previewHost: $('preview-host'),
+  previewRemoto: $('preview-remoto'),
+  rotuloRemoto: $('rotulo-remoto'),
+  btnAudioHost: $('btn-audio-host'),
+  videoLocal: $('video-local'),
+  btnAudioEnvio: $('btn-audio-envio'),
   qualidade: $('qualidade'),
-  bitrate: $('bitrate'),
+    bitrate: $('bitrate'),
+    fps: $('fps'),
   btnTransmitir: $('btn-transmitir'),
   btnParar: $('btn-parar'),
-  codigoSala: $('codigo-sala'),
-  apelido: $('apelido'),
-  btnLink: $('btn-link'),
-  btnCopiar: $('btn-copiar'),
-  dicaHost: $('dica-host'),
   statsHost: $('stats-host'),
 
   entrada: $('codigo-entrada'),
-  btnConectar: $('btn-conectar'),
-  btnDesconectar: $('btn-desconectar'),
   selo: $('selo-vivo'),
   palco: $('palco'),
   video: $('video'),
@@ -135,7 +136,6 @@ function trocarAba(alvo) {
   Object.entries(el.telas).forEach(([nome, secao]) => {
     secao.classList.toggle('ativa', nome === alvo);
   });
-  if (alvo === 'assistir' && !peerAssistir) el.entrada.focus();
 }
 
 el.abas.forEach((aba) => {
@@ -215,20 +215,33 @@ async function carregarTelas() {
   if (telasCarregadas || !window.api) return;
   try {
     const telas = await window.api.telas();
-    el.listaTelas.innerHTML = '';
-    telas.forEach((tela, indice) => {
-      const botao = document.createElement('button');
-      botao.className = 'tela-item' + (indice === 0 ? ' sel' : '');
-      botao.dataset.id = tela.id;
-      botao.innerHTML = `<img src="${tela.miniatura}" alt=""><span>${tela.nome}</span>`;
-      botao.addEventListener('click', () => {
-        el.listaTelas.querySelectorAll('.tela-item').forEach((b) => b.classList.remove('sel'));
-        botao.classList.add('sel');
-        window.api.escolherTela(tela.id);
-      });
-      el.listaTelas.appendChild(botao);
-    });
-    if (telas[0]) await window.api.escolherTela(telas[0].id);
+        el.listaTelas.innerHTML = '';
+        const inicial = telas.findIndex((t) => t.primaria) >= 0 ? telas.findIndex((t) => t.primaria) : 0;
+        telas.forEach((tela, indice) => {
+          const botao = document.createElement('button');
+          botao.className = 'tela-item' + (indice === inicial ? ' sel' : '');
+          botao.dataset.id = tela.id;
+          botao.innerHTML = `<img src="${tela.miniatura}" alt=""><span>${tela.nome}</span>`;
+          botao.addEventListener('click', () => {
+            el.listaTelas.querySelectorAll('.tela-item').forEach((b) => b.classList.remove('sel'));
+            botao.classList.add('sel');
+            window.api.escolherTela(tela.id);
+          });
+          el.listaTelas.appendChild(botao);
+        });
+        if (telas[inicial]) await window.api.escolherTela(telas[inicial].id);
+
+    try {
+      const info = await window.api.displaysInfo();
+      if (info && info.telas < info.monitores) {
+        aviso(
+          `Uma tela não pôde ser capturada (provavelmente HDR/10-bit ligado). Se a tela do jogo não aparecer, desligue o HDR do Windows.`,
+          'erro'
+        );
+      }
+    } catch (_) {
+      /* opcional */
+    }
     telasCarregadas = true;
   } catch (erro) {
     console.error('telas', erro);
@@ -242,7 +255,9 @@ async function iniciarTransmissao() {
   // Captura SEMPRE na resolução nativa da tela. A qualidade escolhida vira um
   // fator de redução no encoder (scaleResolutionDownBy), que pode ser trocado
   // ao vivo sem renegociar a conexão nem reiniciar a transmissão.
-  const limiteVideo = { frameRate: { ideal: 60, max: 60 } };
+  const limiteVideo = {
+    frameRate: { ideal: Number(el.fps.value) || 60, max: Number(el.fps.value) || 60 },
+  };
 
   el.btnTransmitir.disabled = true;
   el.btnTransmitir.textContent = 'Preparando captura…';
@@ -312,6 +327,11 @@ async function iniciarTransmissao() {
     } else if (papel === 'espectador') {
       enviarParaHost();
     }
+
+    el.videoLocal.srcObject = captura;
+    el.videoLocal.classList.remove('oculto');
+    el.btnAudioHost.classList.remove('oculto');
+    atualizarRotuloAudio();
   } catch (erro) {
     console.error('captura', erro);
     el.btnTransmitir.disabled = false;
@@ -336,7 +356,7 @@ function abrirSala() {
     peerHost.destroy();
     peerHost = null;
   }
-  codigoSala = idDaSala(apelidoAtual) || gerarCodigo();
+  codigoSala = SALA_UNICA;
   const id = idDoHost(codigoSala);
 
   peerHost = new Peer(id, {
@@ -352,16 +372,12 @@ function abrirSala() {
     },
   });
 
-  el.codigoSala.textContent = `espelha://entrar/${codigoSala}`;
-  el.btnCopiar.disabled = false;
-  el.btnLink.disabled = false;
-  el.dicaHost.textContent = 'Você já está na sala. Clique em "Começar a transmitir" quando quiser.';
   el.statsHost.textContent = '';
 
   peerHost.on('open', () => {
     tentativasHost = 0;
-    if (streamLocal) definirEstado('transmitindo · sala ' + codigoSala, 'ok');
-    else definirEstado('na sala ' + codigoSala + ' · aguardando', 'ok');
+    if (streamLocal) definirEstado('transmitindo', 'ok');
+    else definirEstado('conectado à sala · aguardando', 'ok');
   });
 
   peerHost.on('connection', (conn) => {
@@ -372,7 +388,6 @@ function abrirSala() {
           ligarPara(conn.peer);
         } else {
           espectadorPendente = conn.peer;
-          el.dicaHost.textContent = 'Tem alguém na sala esperando. Clique em "Começar a transmitir".';
           definirEstado('espectador esperando · comece a transmitir', 'ok');
         }
       }
@@ -390,11 +405,10 @@ function abrirSala() {
               }
               peerHost = null;
             }
-            // Depois de ceder, este PC passa a assistir quem assumiu.
             setTimeout(() => {
               if (!streamLocal) virarEspectador();
-            }, 1500);
-          }, 500);
+            }, 1200);
+          }, 400);
         } else {
           conn.send({ tipo: 'ocupado' });
         }
@@ -405,6 +419,8 @@ function abrirSala() {
       if (conn.peer === (chamadaAtual && chamadaAtual.peer)) encerrarChamada();
     });
   });
+
+  peerHost.on('call', (chamada) => receberChamada(chamada));
 
   peerHost.on('disconnected', () => {
     if (!peerHost || peerHost.destroyed) return;
@@ -421,8 +437,8 @@ function abrirSala() {
     console.error('peer host', erro);
     const tipo = erro && erro.type;
     if (tipo === 'unavailable-id') {
-      // Pode ser uma sessão anterior desse MESMO PC ainda morrendo no servidor:
-      // tenta de novo antes de aceitar o papel de espectador.
+      // Sessão anterior ainda morrendo no servidor: tenta de novo e, se
+      // continuar ocupado, troca o código.
       tentativasHost += 1;
       try {
         if (peerHost) peerHost.destroy();
@@ -430,15 +446,9 @@ function abrirSala() {
         /* ignora */
       }
       peerHost = null;
-
-      if (tentativasHost <= 1) {
-        setTimeout(() => {
-          if (papel === 'host' && !peerHost) abrirSala();
-        }, 1500);
-        return;
-      }
-      console.log('[sala] host já registrado, entrando como espectador');
-      virarEspectador();
+      setTimeout(() => {
+        if (!peerHost && !streamLocal) virarEspectador();
+      }, 900);
       return;
     }
     if (tipo === 'network' || tipo === 'server-error' || tipo === 'socket-error') {
@@ -468,7 +478,7 @@ function limparTentativas() {
 /* Entra como espectador na sala de quem está transmitindo e fica tentando
    até o host abrir o app. Não pede código, não pede clique. */
 function virarEspectador() {
-  const apelido = codigoSala || idDaSala(apelidoAtual) || gerarCodigo();
+  const apelido = SALA_UNICA;
   papel = 'espectador';
   if (peerHost) {
     try {
@@ -480,7 +490,6 @@ function virarEspectador() {
   }
 
   trocarAba('assistir');
-  el.entrada.value = nomeSala || apelido;
   definirEstado('entrando na sala ' + apelido + '…');
 
   const tentar = () => {
@@ -529,12 +538,7 @@ function virarEspectador() {
     peerAssistir.on('call', (chamada) => {
       chamadaAssistir = chamada;
       window.__chamadaViewer = chamada;
-      chamada.answer();
-      chamada.on('stream', (fluxo) => tocar(fluxo));
-      chamada.on('close', () => {
-        definirEstado('transmissão encerrada', 'erro');
-        encerrarRecepcao();
-      });
+      receberChamada(chamada);
       aplicarFpsNoRecebimento(chamada);
       iniciarStatsViewer(chamada);
     });
@@ -589,6 +593,80 @@ function pedirCessao() {
   });
 }
 
+/* Envio paralelo: o espectador também chama o host com a própria tela. */
+let chamadaEnvio = null;
+
+function enviarParaHost() {
+  if (!streamLocal || !peerAssistir) return;
+  try {
+    const chamada = peerAssistir.call(idDoHost(SALA_UNICA), streamLocal, { sdpTransform: transformarSdp });
+    chamadaEnvio = chamada;
+    window.__chamadaEnvio = chamada;
+    aplicarPerfilDeEnvio(chamada);
+    chamada.on('close', () => {
+      if (chamadaEnvio === chamada) chamadaEnvio = null;
+    });
+    // O lado que entra depois começa com o áudio desligado, senão dá eco.
+    streamLocal.getAudioTracks().forEach((trilha) => {
+      trilha.enabled = false;
+    });
+    atualizarRotuloAudio();
+    aviso('Sua tela está sendo enviada. Áudio desligado para evitar eco — ligue no 🎙.');
+  } catch (erro) {
+    console.warn('[envio]', erro);
+    aviso('Não consegui enviar sua tela para a sala.', 'erro');
+  }
+}
+
+/* Mostra a tela do outro lado na aba Transmitir e, se houver, na aba Assistir. */
+let fluxoRemoto = null;
+
+function mostrarRemoto(fluxo) {
+  fluxoRemoto = fluxo;
+  if (el.previewRemoto) {
+    // preview sempre MUDO: o áudio sai por um único elemento (aba Assistir)
+    el.previewRemoto.muted = true;
+    el.previewRemoto.srcObject = fluxo;
+    el.previewRemoto.classList.remove('oculto');
+    el.previewRemoto.play().catch(() => {});
+  }
+  if (el.rotuloRemoto) el.rotuloRemoto.classList.remove('oculto');
+  if (el.video) {
+    el.video.srcObject = fluxo;
+    el.video.classList.add('ativo');
+    el.vazio.classList.add('oculto');
+    el.controles.classList.remove('oculto');
+    el.statbar.classList.remove('oculto');
+    el.selo.classList.remove('oculto');
+    el.video.play().catch(() => {
+      el.video.muted = true;
+      el.video.play().catch(() => {});
+    });
+  }
+}
+
+function receberChamada(chamada) {
+  chamada.answer();
+  chamada.on('stream', (fluxo) => mostrarRemoto(fluxo));
+  iniciarStatsViewer(chamada);
+  chamada.on('close', () => {
+    esconderRemoto();
+    if (document.getElementById('video')) {
+      el.video.classList.remove('ativo');
+      el.video.srcObject = null;
+    }
+  });
+}
+
+function esconderRemoto() {
+  fluxoRemoto = null;
+  if (el.previewRemoto) {
+    el.previewRemoto.srcObject = null;
+    el.previewRemoto.classList.add('oculto');
+  }
+  if (el.rotuloRemoto) el.rotuloRemoto.classList.add('oculto');
+}
+
 function ligarPara(peerId) {
   if (!streamLocal) return;
   encerrarChamada();
@@ -597,8 +675,6 @@ function ligarPara(peerId) {
   const chamada = peerHost.call(peerId, streamLocal, { sdpTransform: transformarSdp });
   chamadaAtual = chamada;
   window.__chamada = chamada;
-
-  el.dicaHost.textContent = 'Espectador conectado.';
   definirEstado('transmitindo ao vivo', 'ok');
 
   chamada.on('close', () => {
@@ -629,7 +705,7 @@ function aplicarPerfilDeEnvio(chamada, tentativa = 0) {
     {
       ...atual,
       maxBitrate: Number(el.bitrate.value) * 1_000_000,
-      maxFramerate: 60,
+            maxFramerate: Number(el.fps.value) || 60,
       scaleResolutionDownBy: fatorEscala || 1,
       priority: 'high',
       networkPriority: 'high',
@@ -719,7 +795,6 @@ function encerrarChamada() {
     window.__chamada = null;
   }
   if (streamLocal) {
-    el.dicaHost.textContent = 'Você já está na sala. Clique em "Começar a transmitir" quando quiser.';
     el.statsHost.textContent = '';
     definirEstado('transmitindo · sala ' + codigoSala + ' · aguardando', 'ok');
   }
@@ -733,6 +808,17 @@ function pararTransmissao() {
   }
   window.__streamLocal = null;
   fatorEscala = 1;
+  el.videoLocal.srcObject = null;
+  el.videoLocal.classList.add('oculto');
+  el.btnAudioHost.classList.add('oculto');
+  if (chamadaEnvio) {
+    try {
+      chamadaEnvio.close();
+    } catch (_) {
+      /* ignora */
+    }
+    chamadaEnvio = null;
+  }
   el.previewHost.srcObject = null;
   el.previewHost.classList.add('oculto');
   el.btnParar.classList.add('oculto');
@@ -740,8 +826,8 @@ function pararTransmissao() {
   el.btnTransmitir.disabled = false;
   el.btnTransmitir.textContent = 'Começar a transmitir';
   if (peerHost) {
-    el.dicaHost.textContent = 'Você já está na sala. Clique em "Começar a transmitir" quando quiser.';
-    definirEstado('na sala ' + codigoSala + ' · aguardando', 'ok');
+    el.statsHost.textContent = '';
+    definirEstado('conectado à sala · aguardando', 'ok');
   } else {
     definirEstado('pronto');
   }
@@ -753,6 +839,22 @@ el.bitrate.addEventListener('change', () => {
   if (chamadaAtual) aplicarPerfilDeEnvio(chamadaAtual);
 });
 el.qualidade.addEventListener('change', aplicarQualidadeAoVivo);
+
+/* FPS ao vivo: reaplica no encoder da conexão em curso. */
+el.fps.addEventListener('change', async () => {
+  const taxa = Number(el.fps.value) || 60;
+  const trilha = streamLocal && streamLocal.getVideoTracks()[0];
+  if (trilha) {
+    try {
+      await trilha.applyConstraints({ frameRate: { ideal: taxa, max: taxa } });
+    } catch (erro) {
+      console.warn('[fps] applyConstraints recusado', erro);
+    }
+  }
+  if (chamadaAtual) aplicarPerfilDeEnvio(chamadaAtual);
+  if (streamLocal) aviso(`Taxa de quadros: ${taxa} fps`);
+  if (window.api) window.api.configSalvar({ fps: String(taxa) });
+});
 
 async function copiarTexto(texto) {
   try {
@@ -767,18 +869,7 @@ async function copiarTexto(texto) {
   }
 }
 
-el.btnLink.addEventListener('click', async () => {
-  if (!codigoSala) return;
-  const link = `espelha://entrar/${codigoSala}`;
-  const ok = await copiarTexto(link);
-  aviso(ok ? 'Link de convite copiado. Quem abrir, entra direto.' : 'Copie manualmente: ' + link, ok ? '' : 'erro');
-});
 
-el.btnCopiar.addEventListener('click', async () => {
-  if (!codigoSala) return;
-  const ok = await copiarTexto(codigoSala);
-  aviso(ok ? 'Código copiado: ' + codigoSala : 'Copie manualmente: ' + codigoSala, ok ? '' : 'erro');
-});
 
 /* =============================== ASSISTIR ================================ */
 
@@ -789,96 +880,6 @@ let timerStatsViewer = null;
 let amostraViewer = null;
 let somLigado = false;
 
-function conectar() {
-  const codigo = idDaSala(el.entrada.value);
-  if (!codigo) {
-    aviso('Digite o apelido da sala (ou cole o link de convite).', 'erro');
-    el.entrada.focus();
-    return;
-  }
-  if (window.api) window.api.configSalvar({ ultimaSala: codigo });
-
-  el.btnConectar.disabled = true;
-  el.btnConectar.textContent = 'Conectando…';
-  definirEstado('procurando sala…');
-
-  peerAssistir = new Peer({
-    debug: 0,
-    sdpTransform: transformarSdp,
-    config: {
-      iceServers: [
-        { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-        { urls: ['stun:global.stun.twilio.com:3478'] },
-      ],
-      bundlePolicy: 'max-bundle',
-      rtcpMuxPolicy: 'require',
-    },
-  });
-
-  let respondeu = false;
-  const prazo = setTimeout(() => {
-    if (!respondeu) {
-      aviso('O host não respondeu. Confira o código e se a transmissão está no ar.', 'erro');
-      desconectar();
-    }
-  }, 20000);
-
-  peerAssistir.on('open', () => {
-    conexaoAssistir = peerAssistir.connect(idDoHost(codigo), {
-      reliable: true,
-      serialization: 'json',
-    });
-
-    conexaoAssistir.on('open', () => {
-      conexaoAssistir.send({ tipo: 'quero-ver' });
-      definirEstado('conectado · recebendo…', 'ok');
-    });
-
-    conexaoAssistir.on('close', () => {
-      if (respondeu) {
-        definirEstado('conexão encerrada', 'erro');
-        encerrarRecepcao();
-      }
-    });
-  });
-
-  peerAssistir.on('call', (chamada) => {
-    respondeu = true;
-    clearTimeout(prazo);
-    chamadaAssistir = chamada;
-    window.__chamadaViewer = chamada;
-
-    chamada.answer();
-    chamada.on('stream', (fluxo) => {
-      tocar(fluxo);
-    });
-
-    chamada.on('close', () => {
-      definirEstado('transmissão encerrada', 'erro');
-      encerrarRecepcao();
-    });
-
-    aplicarFpsNoRecebimento(chamada);
-    iniciarStatsViewer(chamada);
-  });
-
-  peerAssistir.on('error', (erro) => {
-    console.error('peer viewer', erro);
-    const tipo = erro && erro.type;
-    clearTimeout(prazo);
-    if (tipo === 'peer-unavailable') {
-      aviso('Sala não encontrada. Confira o código.', 'erro');
-      desconectar();
-      return;
-    }
-    if (tipo === 'network' || tipo === 'server-error' || tipo === 'socket-error') {
-      aviso('Sem conexão com o servidor de sinalização.', 'erro');
-      desconectar();
-      return;
-    }
-    aviso('Erro: ' + (erro && erro.message ? erro.message : tipo), 'erro');
-  });
-}
 
 function aplicarFpsNoRecebimento(chamada) {
   const pc = chamada.peerConnection;
@@ -895,8 +896,8 @@ function aplicarFpsNoRecebimento(chamada) {
 }
 
 async function tocar(fluxo) {
+  mostrarRemoto(fluxo);
   trocarAba('assistir');
-  el.entrada.value = codigoSala || el.entrada.value;
   definirEstado('recebendo · ' + (codigoSala || 'sala'), 'ok');
   el.video.srcObject = fluxo;
   el.video.classList.add('ativo');
@@ -904,10 +905,6 @@ async function tocar(fluxo) {
   el.controles.classList.remove('oculto');
   el.statbar.classList.remove('oculto');
   el.selo.classList.remove('oculto');
-  el.btnConectar.classList.add('oculto');
-  el.btnDesconectar.classList.remove('oculto');
-  el.btnConectar.disabled = false;
-  el.btnConectar.textContent = 'Conectar';
 
   try {
     el.video.muted = false;
@@ -979,13 +976,11 @@ function encerrarRecepcao() {
   el.selo.classList.add('oculto');
   el.controles.classList.add('oculto');
   el.statbar.classList.add('oculto');
-  el.btnDesconectar.classList.add('oculto');
-  el.btnConectar.classList.remove('oculto');
-  el.btnConectar.disabled = false;
-  el.btnConectar.textContent = 'Conectar';
-  el.video.classList.remove('ativo');
-  el.video.srcObject = null;
-  el.vazio.classList.remove('oculto');
+  if (!fluxoRemoto) {
+    el.video.classList.remove('ativo');
+    el.video.srcObject = null;
+    el.vazio.classList.remove('oculto');
+  }
   resetarLupa();
 }
 
@@ -1026,20 +1021,10 @@ function desconectar() {
   definirEstado('pronto');
 }
 
-el.btnConectar.addEventListener('click', conectar);
 $('btn-compartilhar-2').addEventListener('click', () => {
   trocarAba('transmitir');
   iniciarTransmissao();
 });
-el.entrada.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') conectar();
-});
-el.entrada.addEventListener('input', () => {
-  const posicao = el.entrada.selectionStart;
-  el.entrada.value = el.entrada.value.toUpperCase();
-  el.entrada.setSelectionRange(posicao, posicao);
-});
-el.btnDesconectar.addEventListener('click', desconectar);
 el.btnSair.addEventListener('click', desconectar);
 
 el.btnSom.addEventListener('click', async () => {
@@ -1155,6 +1140,33 @@ el.palco.addEventListener('pointermove', (evento) => {
 
 el.btnZoom.addEventListener('click', resetarLupa);
 
+/* ---------------- áudio enviado (ligar/desligar) ------------------------ */
+
+function atualizarRotuloAudio() {
+  const trilhas = streamLocal ? streamLocal.getAudioTracks() : [];
+  const ligado = trilhas.length > 0 && trilhas[0].enabled;
+  el.btnAudioHost.textContent = `${ligado ? '🎙' : '🔇'} Meu áudio: ${ligado ? 'ligado' : 'mudo'}`;
+  el.btnAudioEnvio.textContent = ligado ? '🎙' : '🔇';
+}
+
+function alternarAudio() {
+  if (!streamLocal) return;
+  const trilhas = streamLocal.getAudioTracks();
+  if (!trilhas.length) {
+    aviso('A captura está sem áudio do sistema.', 'erro');
+    return;
+  }
+  const novo = !trilhas[0].enabled;
+  trilhas.forEach((trilha) => {
+    trilha.enabled = novo;
+  });
+  atualizarRotuloAudio();
+  aviso(novo ? 'Enviando o áudio do seu PC.' : 'Áudio enviado desligado.');
+}
+
+el.btnAudioHost.addEventListener('click', alternarAudio);
+el.btnAudioEnvio.addEventListener('click', alternarAudio);
+
 /* duplo clique no vídeo = tela cheia */
 el.video.addEventListener('dblclick', () => el.btnCheia.click());
 
@@ -1174,49 +1186,30 @@ definirEstado('pronto');
 
 /* ------------------------- convite por link ----------------------------- */
 
-async function tratarConvite(codigo) {
-  const limpo = idDaSala(codigo);
-  if (!limpo) return;
-  trocarAba('assistir');
-  el.entrada.value = limpo;
-  if (!peerAssistir) conectar();
+function tratarConvite() {
+  // sala única: nada a digitar, só garantir que está conectado
+  if (papel === 'host') {
+    codigoSala = SALA_UNICA;
+    abrirSala();
+  }
 }
 
-/* Abre o app já dentro da sala fixa (sem capturar nada). */
-async function entrarNaSalaPadrao() {
-  if (window.api) {
-    try {
-      const conf = await window.api.configLer();
-      apelidoAtual = idDaSala(conf.apelido) || (await window.api.apelidoPadrao());
-      nomeSala = conf.nome || apelidoAtual;
-      if (conf.qualidade) el.qualidade.value = conf.qualidade;
-      if (conf.bitrate) el.bitrate.value = conf.bitrate;
-    } catch (erro) {
-      console.warn('[config]', erro);
-    }
+/* Carrega preferências salvas. NÃO abre sala: a sala nasce ao transmitir. */
+async function carregarPreferencias() {
+  if (!window.api) return;
+  try {
+    const conf = await window.api.configLer();
+    if (conf.qualidade) el.qualidade.value = conf.qualidade;
+    if (conf.bitrate) el.bitrate.value = conf.bitrate;
+    if (conf.fps) el.fps.value = conf.fps;
+  } catch (erro) {
+    console.warn('[config]', erro);
   }
-  el.apelido.value = nomeSala || apelidoAtual;
+  codigoSala = SALA_UNICA;
   abrirSala();
 }
 
-el.apelido.addEventListener('change', async () => {
-  const novo = idDaSala(el.apelido.value);
-  if (!novo) {
-    el.apelido.value = apelidoAtual;
-    aviso('Apelido inválido: use letras, números e hífen (3 a 24).', 'erro');
-    return;
-  }
-  const estavaTransmitindo = Boolean(streamLocal);
-  const exibicao = el.apelido.value.trim().slice(0, 24) || novo;
-  apelidoAtual = novo;
-  nomeSala = exibicao;
-  el.apelido.value = exibicao;
-  if (window.api) window.api.configSalvar({ apelido: novo, nome: exibicao });
-  abrirSala();
-  if (estavaTransmitindo) {
-    aviso(`Sala agora é "${novo}". Quem estava assistindo precisa entrar de novo.`);
-  }
-});
+
 
 el.qualidade.addEventListener('change', () => {
   if (window.api) window.api.configSalvar({ qualidade: el.qualidade.value });
@@ -1236,7 +1229,46 @@ if (window.api) {
   });
 }
 
-entrarNaSalaPadrao();
+carregarPreferencias();
+
+/* --------------------------- atualização via GitHub ---------------------- */
+
+let atualizacaoDisponivel = null;
+
+async function verificarAtualizacao() {
+  if (!window.api || !window.api.verificarAtualizacao) return;
+  try {
+    const info = await window.api.verificarAtualizacao();
+    if (info && info.ok && info.nova) {
+      atualizacaoDisponivel = info;
+      el.btnUpdate.textContent = `Atualizar para v${info.versao}`;
+      el.btnUpdate.classList.remove('oculto');
+      aviso(`Nova versão disponível: v${info.versao}.`);
+    }
+  } catch (erro) {
+    console.warn('[update]', erro);
+  }
+}
+
+el.btnUpdate.addEventListener('click', async () => {
+  if (!atualizacaoDisponivel) return;
+  if (!atualizacaoDisponivel.zip) {
+    window.api.abrirExterno(atualizacaoDisponivel.pagina);
+    return;
+  }
+  el.btnUpdate.disabled = true;
+  el.btnUpdate.textContent = 'Baixando...';
+  aviso('Baixando a atualização. O app reinicia sozinho ao terminar.');
+  const resultado = await window.api.instalarAtualizacao(atualizacaoDisponivel.zip);
+  if (!resultado || !resultado.ok) {
+    el.btnUpdate.disabled = false;
+    el.btnUpdate.textContent = `Atualizar para v${atualizacaoDisponivel.versao}`;
+    aviso('Falha ao atualizar: ' + (resultado ? resultado.erro : 'erro'), 'erro');
+  }
+});
+
+verificarAtualizacao();
+setInterval(verificarAtualizacao, 6 * 60 * 60 * 1000);
 
 window.__espelha = {
   preferirH264,
