@@ -255,7 +255,7 @@ if (!instanciaUnica) {
           `$zip = '${zip}'`,
           '$tmp = Join-Path $env:TEMP "espelha-extraido"',
           'Start-Sleep -Seconds 2',
-          'for ($i = 0; $i -lt 60; $i++) { if (-not (Get-Process -Name Espelha -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }',
+          'for ($i = 0; $i -lt 120; $i++) { if (-not (Get-Process -Name Espelha -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }',
           'if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }',
           'New-Item -ItemType Directory -Path $tmp | Out-Null',
           'Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force',
@@ -274,7 +274,7 @@ if (!instanciaUnica) {
         );
         processo.unref();
 
-        setTimeout(() => app.quit(), 400);
+        setTimeout(() => app.exit(0), 600);
         return { ok: true };
       } catch (erro) {
         return { ok: false, erro: String((erro && erro.message) || erro) };

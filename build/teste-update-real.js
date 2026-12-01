@@ -11,10 +11,10 @@ const { execFileSync } = require('node:child_process');
 const { _electron } = require('playwright');
 
 const RAIZ = path.join(__dirname, '..');
-const BASE = path.join(RAIZ, '.teste', 'v321');
+const BASE = path.join(RAIZ, '.teste', 'v322');
 const PASTA = path.join(BASE, 'Espelha-win32-x64');
-const ZIP = path.join(RAIZ, 'dist', 'Espelha-3.2.1-win64.zip');
-const URL_ATUAL = 'https://github.com/Matheussogs/espelha/releases/download/v3.2.2/Espelha-3.2.2-win64.zip';
+const ZIP = path.join(RAIZ, 'dist', 'Espelha-3.2.2-win64.zip');
+const URL_ATUAL = 'https://github.com/Matheussogs/espelha/releases/download/v3.2.3/Espelha-3.2.3-win64.zip';
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function limpar() {
@@ -39,7 +39,7 @@ function limpar() {
 
   const app = await _electron.launch({
     executablePath: path.join(PASTA, 'Espelha.exe'),
-    args: [`--user-data-dir=${path.join(RAIZ, '.teste', 'v321-dados')}`],
+    args: [`--user-data-dir=${path.join(RAIZ, '.teste', 'v322-dados')}`],
     env: { ...process.env, ESPELHA_TESTE: '1' },
     timeout: 90000,
   });
@@ -83,7 +83,7 @@ function limpar() {
     /* ignora */
   }
 
-  const ok = antes === '3.2.1' && depois === '3.2.2' && subpasta === false && arquivos > 50;
+  const ok = antes === '3.2.2' && depois === '3.2.3' && subpasta === false && arquivos > 50;
   console.log('\nRESULTADO UPDATE REAL:', ok ? 'APROVADO' : 'REPROVADO');
   process.exit(ok ? 0 : 1);
 })().catch((e) => {
