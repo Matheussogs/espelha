@@ -1,6 +1,6 @@
 {
   "name": "espelha",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Compartilhamento de tela P2P 2K/60 (1 espectador, sem navegador, sem abrir portas)",
   "main": "main.js",
   "author": "Matheus",

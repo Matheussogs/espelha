@@ -20,11 +20,7 @@ const el = {
 
   listaTelas: $('lista-telas'),
   previewHost: $('preview-host'),
-  previewRemoto: $('preview-remoto'),
-  rotuloRemoto: $('rotulo-remoto'),
   btnAudioHost: $('btn-audio-host'),
-  videoLocal: $('video-local'),
-  btnAudioEnvio: $('btn-audio-envio'),
   qualidade: $('qualidade'),
     bitrate: $('bitrate'),
     fps: $('fps'),
@@ -328,8 +324,6 @@ async function iniciarTransmissao() {
       enviarParaHost();
     }
 
-    el.videoLocal.srcObject = captura;
-    el.videoLocal.classList.remove('oculto');
     el.btnAudioHost.classList.remove('oculto');
     atualizarRotuloAudio();
   } catch (erro) {
@@ -623,14 +617,6 @@ let fluxoRemoto = null;
 
 function mostrarRemoto(fluxo) {
   fluxoRemoto = fluxo;
-  if (el.previewRemoto) {
-    // preview sempre MUDO: o áudio sai por um único elemento (aba Assistir)
-    el.previewRemoto.muted = true;
-    el.previewRemoto.srcObject = fluxo;
-    el.previewRemoto.classList.remove('oculto');
-    el.previewRemoto.play().catch(() => {});
-  }
-  if (el.rotuloRemoto) el.rotuloRemoto.classList.remove('oculto');
   if (el.video) {
     el.video.srcObject = fluxo;
     el.video.classList.add('ativo');
@@ -660,11 +646,10 @@ function receberChamada(chamada) {
 
 function esconderRemoto() {
   fluxoRemoto = null;
-  if (el.previewRemoto) {
-    el.previewRemoto.srcObject = null;
-    el.previewRemoto.classList.add('oculto');
+  if (el.video) {
+    el.video.srcObject = null;
+    el.video.classList.remove('ativo');
   }
-  if (el.rotuloRemoto) el.rotuloRemoto.classList.add('oculto');
 }
 
 function ligarPara(peerId) {
@@ -808,8 +793,6 @@ function pararTransmissao() {
   }
   window.__streamLocal = null;
   fatorEscala = 1;
-  el.videoLocal.srcObject = null;
-  el.videoLocal.classList.add('oculto');
   el.btnAudioHost.classList.add('oculto');
   if (chamadaEnvio) {
     try {
@@ -1146,7 +1129,6 @@ function atualizarRotuloAudio() {
   const trilhas = streamLocal ? streamLocal.getAudioTracks() : [];
   const ligado = trilhas.length > 0 && trilhas[0].enabled;
   el.btnAudioHost.textContent = `${ligado ? '🎙' : '🔇'} Meu áudio: ${ligado ? 'ligado' : 'mudo'}`;
-  el.btnAudioEnvio.textContent = ligado ? '🎙' : '🔇';
 }
 
 function alternarAudio() {
@@ -1165,7 +1147,6 @@ function alternarAudio() {
 }
 
 el.btnAudioHost.addEventListener('click', alternarAudio);
-el.btnAudioEnvio.addEventListener('click', alternarAudio);
 
 /* duplo clique no vídeo = tela cheia */
 el.video.addEventListener('dblclick', () => el.btnCheia.click());
