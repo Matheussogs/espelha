@@ -4,7 +4,7 @@ const { app, BrowserWindow, ipcMain, desktopCapturer, session, clipboard, screen
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 
 const REPO_GITHUB = 'Matheussogs/espelha';
 
@@ -64,6 +64,27 @@ function salvarConfig(dados) {
   } catch (erro) {
     console.error('[config]', erro);
     return false;
+  }
+}
+
+/* Remove pastas de versões antigas (rodando da pasta nova, elas não estão em uso). */
+function limparPastasAntigas() {
+  try {
+    const atual = path.resolve(path.dirname(app.getPath('exe')));
+    const pai = path.dirname(atual);
+    for (const nome of fs.readdirSync(pai)) {
+      if (!/^Espelha-(win32-x64|\d+(\.\d+)*(-\d+)?)$/.test(nome)) continue;
+      const alvo = path.resolve(path.join(pai, nome));
+      if (alvo === atual) continue;
+      try {
+        fs.rmSync(alvo, { recursive: true, force: true });
+        console.log('[limpeza] removida pasta antiga:', alvo);
+      } catch (erro) {
+        console.warn('[limpeza] não removi', alvo, erro && erro.message);
+      }
+    }
+  } catch (_) {
+    /* opcional */
   }
 }
 
@@ -242,40 +263,79 @@ if (!instanciaUnica) {
     ipcMain.handle('instalar-atualizacao', async (_evento, url) => {
       try {
         if (!url) return { ok: false, erro: 'sem URL' };
+
+        // 1) baixa o zip para o temporário
         const zip = path.join(app.getPath('temp'), 'espelha-update.zip');
         const resposta = await fetch(url);
         if (!resposta.ok) return { ok: false, erro: `download HTTP ${resposta.status}` };
         fs.writeFileSync(zip, Buffer.from(await resposta.arrayBuffer()));
 
-        const destino = path.dirname(app.getPath('exe'));
-        const script = path.join(app.getPath('temp'), 'espelha-update.ps1');
-        const linhas = [
-          "$ErrorActionPreference='Stop'",
-          `$alvo = '${destino}'`,
-          `$zip = '${zip}'`,
-          '$tmp = Join-Path $env:TEMP "espelha-extraido"',
-          'Start-Sleep -Seconds 2',
-          'for ($i = 0; $i -lt 120; $i++) { if (-not (Get-Process -Name Espelha -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }',
-          'if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }',
-          'New-Item -ItemType Directory -Path $tmp | Out-Null',
-          'Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force',
-          '$sub = Get-ChildItem $tmp -Directory | Select-Object -First 1',
-          'if ($sub -and (Test-Path (Join-Path $sub.FullName "Espelha.exe"))) { $origem = $sub.FullName } else { $origem = $tmp }',
-          'Copy-Item -Path (Join-Path $origem "*") -Destination $alvo -Recurse -Force',
-          'Remove-Item $tmp -Recurse -Force',
-          'Start-Process (Join-Path $alvo "Espelha.exe")',
-        ];
-        fs.writeFileSync(script, linhas.join(String.fromCharCode(13, 10)), 'utf8');
+        // 2) extrai numa pasta de trabalho (não mexe na pasta em uso)
+        const trabalho = path.join(app.getPath('temp'), 'espelha-extraido');
+        fs.rmSync(trabalho, { recursive: true, force: true });
+        execFileSync('powershell.exe', [
+          '-NoProfile',
+          '-Command',
+          `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${trabalho}' -Force`,
+        ], { windowsHide: true });
 
-        const processo = spawn(
-          'powershell.exe',
-          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script],
-          { detached: true, stdio: 'ignore' }
+        const itens = fs.readdirSync(trabalho, { withFileTypes: true });
+        const sub = itens.find(
+          (i) => i.isDirectory() && fs.existsSync(path.join(trabalho, i.name, 'Espelha.exe'))
         );
-        processo.unref();
+        const origem = sub ? path.join(trabalho, sub.name) : trabalho;
 
-        setTimeout(() => app.exit(0), 600);
-        return { ok: true };
+        // 3) cria a pasta da versão nova AO LADO da atual (sem tocar nos arquivos em uso)
+        const pastaAtual = path.dirname(app.getPath('exe'));
+        const pai = path.dirname(pastaAtual);
+        const achado = String(url).match(/Espelha-([\d.]+)-win64\.zip/i);
+        const versao = achado ? achado[1] : String(Date.now());
+        let pastaNova = path.join(pai, `Espelha-${versao}`);
+        let n = 2;
+        while (fs.existsSync(pastaNova)) {
+          pastaNova = path.join(pai, `Espelha-${versao}-${n}`);
+          n += 1;
+        }
+        fs.mkdirSync(pastaNova, { recursive: true });
+        execFileSync('powershell.exe', [
+          '-NoProfile',
+          '-Command',
+          `Copy-Item -Path '${path.join(origem, '*')}' -Destination '${pastaNova}' -Recurse -Force`,
+        ], { windowsHide: true });
+        fs.rmSync(trabalho, { recursive: true, force: true });
+
+        const novoExe = path.join(pastaNova, 'Espelha.exe');
+        if (!fs.existsSync(novoExe)) return { ok: false, erro: 'extração não gerou o executável' };
+
+        // 4) agenda a remoção da pasta antiga (best-effort) e abre a nova versão
+        const limpeza = path.join(app.getPath('temp'), 'espelha-limpar.ps1');
+        fs.writeFileSync(
+          limpeza,
+          [
+            'Start-Sleep -Seconds 20',
+            `Remove-Item -LiteralPath '${pastaAtual}' -Recurse -Force -ErrorAction SilentlyContinue`,
+          ].join(String.fromCharCode(13, 10)),
+          'utf8'
+        );
+        const launcher = path.join(app.getPath('temp'), 'espelha-launcher.ps1');
+        fs.writeFileSync(
+          launcher,
+          `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${limpeza}"' }`,
+          'utf8'
+        );
+        try {
+          spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', launcher], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          }).unref();
+        } catch (_) {
+          /* opcional */
+        }
+
+        await shell.openPath(novoExe);
+        setTimeout(() => app.exit(0), 1500);
+        return { ok: true, pasta: pastaNova };
       } catch (erro) {
         return { ok: false, erro: String((erro && erro.message) || erro) };
       }
@@ -369,6 +429,7 @@ if (!instanciaUnica) {
     });
 
     criarJanela();
+    setTimeout(limparPastasAntigas, 5000);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) criarJanela();
